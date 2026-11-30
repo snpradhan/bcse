@@ -930,7 +930,8 @@ def activityView(request, id=''):
             response_data['kit_name'] = activity.kit_name
             response_data['materials_equipment'] = activity.materials_equipment
             response_data['manuals_resources'] = activity.manuals_resources
-            response_data['equipment_mapping'] = list(activity.equipment_mapping.all().values_list('name', flat=True))
+            response_data['equipment_mapping'] = list(activity.equipment_mapping.all().values_list('id', flat=True))
+            response_data['auto_select'] = activity.auto_select
             is_low_stock = is_activity_low_in_stock(id)
             if is_low_stock:
               low_stock_message = get_low_stock_message(id)
