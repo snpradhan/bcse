@@ -201,6 +201,7 @@
                     <!-- Equipment selection will be loaded via an ajax all -->
                     {{form.equipment_types}}
                   </div>
+                  <div class="warning"></div>
                   <div class="error">{{ form.equipment_types.errors }}</div>
                 </div>
               {% elif form.equipment %}
@@ -702,7 +703,11 @@
                     //for non-admins, filter equipment options to the ones mapped to the selected activity
                     if(data['equipment_options']) {
                       $('#id_equipment_types').html(data['equipment_options']);
-                      if(selected_equipment) {
+                      if(data['auto_select'] && data['equipment_mapping']) {
+                        $('#id_equipment_types input[name="equipment_types"]').val(data['equipment_mapping']);
+                        bindEquipmentSelection(true);
+                      }
+                      else if(selected_equipment) {
                         $('#id_equipment_types input[name="equipment_types"]').val(selected_equipment);
                         bindEquipmentSelection();
                       }
@@ -947,6 +952,9 @@
               $('input#id_return_date').prop('disabled', false);
               $('input#id_return_date').closest('.col').show();
               $('input#id_return_date').closest('.col').find('span.required').show();
+              if (e.originalEvent) {
+                $('select#id_activity').trigger('change');
+              }
             }
             toggleCheckAvailability();
           });
@@ -991,13 +999,28 @@
           });
         }
 
-        function bindEquipmentSelection() {
-          $('#id_equipment_types input.form-check-input').on('change', function(){
-            toggleCheckAvailability();
-          });
-          $('#id_equipment').on('change', function(){
-            toggleCheckAvailability();
-          });
+        function bindEquipmentSelection(autoSelect=false) {
+          if (autoSelect) {
+            if (!["A", "S"].includes(user_role)) {
+              $('#id_equipment_types input[name="equipment_types"]').on('click', function(e) {
+                  e.preventDefault();
+                  displayWarningDialog("This equipment is required for the activity and cannot be unselected.");
+              });
+              $('#id_equipment_types').next('.warning').html("The equipment have been preselected for the activity and cannot be unselected.");
+            }
+            else {
+              $('#id_equipment_types').next('.warning').html("The equipment have been preselected for the activity.");
+            }
+          }
+          else {
+            $('#id_equipment_types').next('.warning').html('');
+            $('#id_equipment_types input.form-check-input').on('change', function(){
+              toggleCheckAvailability();
+            });
+            $('#id_equipment').on('change', function(){
+              toggleCheckAvailability();
+            });
+          }
         }
 
         function bindUserSelection() {

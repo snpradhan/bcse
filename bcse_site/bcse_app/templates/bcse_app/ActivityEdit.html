@@ -42,6 +42,13 @@
         <div class="error">{{ form.equipment_mapping.errors }}</div>
       </div>
       <div class="form-group mb-3">
+        <label for="id_{{form.auto_select.name}}" class="form-label"> {{form.auto_select.label|title}}
+          <i class="fas fa-info-circle" data-bs-toggle="tooltip" data-bs-placement="right" title="{{form.auto_select.help_text}}"></i>
+        </label>
+        <div>{{form.auto_select}}</div>
+        <div class="error">{{ form.auto_select.errors }}</div>
+      </div>
+      <div class="form-group mb-3">
         <label for="id_{{form.kit_name.name}}" class="form-label"> {{form.kit_name.label|title}}</label>
         <div>{{form.kit_name}}</div>
         <div class="error">{{ form.kit_name.errors }}</div>

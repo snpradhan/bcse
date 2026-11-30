@@ -73,11 +73,15 @@
               </ul>
             </td>
             <td>
+              {% if activity.auto_select %}
+                <div style="text-align: right;"> <i class="fa-sharp fa-solid fa-ballot-check" data-bs-toggle="tooltip" data-bs-placement="bottom" title="" data-bs-original-title="Mapped equipment are auto selected on reservations." aria-label="Mapped equipment are auto selected on reservations."></i> </div>
+              {% endif %}
               <ul>
                 {% for equipment in activity.equipment_mapping.all %}
                   <li>{{equipment}}</li>
                 {% endfor %}
               </ul>
+
             </td>
             <td> {{activity.created_date|date:"F j, Y g:i A"}}</td>
             <td> {{activity.modified_date|date:"F j, Y g:i A"}} </td>

@@ -922,6 +922,7 @@ class Activity(models.Model):
   notes = RichTextField(null=True, blank=True, config_name='simple_ckeditor', help_text='Notes')
   consumables = models.ManyToManyField('Consumable', null=True, blank=True, help_text='Scroll down for more consumable options')
   equipment_mapping = models.ManyToManyField(EquipmentType, null=True, blank=True, help_text='Scroll down for more equipment options')
+  auto_select = models.BooleanField(default=False, help_text='Auto-select mapped equipment on reservation')
   tags = models.ManyToManyField('SubTag', null=True, blank=True, help_text='Scroll down for more tag options')
   color = models.ForeignKey('ReservationColor', null=True, blank=True, on_delete=models.SET_NULL)
   image = models.ImageField(upload_to=upload_file_to, blank=True, null=True, help_text='Upload an image that represents this Activity Kit')
