@@ -443,6 +443,13 @@
           const tabButton = $(this).data('tab')
           new bootstrap.Tab(tabButton).show();
 
+          setTimeout(function () {
+            const headerHeight = $('header:visible').outerHeight() || 0;
+            $('html, body').animate({
+                 scrollTop: $(tabButton).offset().top - headerHeight - 200
+              }, 100);
+            }, 100);
+
         });
 
         /* Set date restriction based on user role */
