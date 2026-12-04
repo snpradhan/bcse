@@ -54,6 +54,7 @@ from django.db.models import IntegerField
 from django.db.models.functions import Cast
 from django.db.models.expressions import RawSQL
 from collections import defaultdict
+from django.db import transaction
 
 # Create your views here.
 
@@ -8848,6 +8849,8 @@ def workPlacesUpload(request):
       form = forms.WorkPlacesUploadForm(user=request.user, files=request.FILES, data=request.POST)
       response_data = {}
       COUNTY_LOOKUP = {v: k for k, v in models.COUNTY_CHOICES}
+      WORKPLACE_GRADE_LOOKUP = {v: k for k, v in models.WORKPLACE_GRADE_CHOICES}
+      SCHOOL_CATEGORY_LOOKUP = dict(models.SchoolCategory.objects.values_list('name', 'id'))
 
       if form.is_valid():
         if request.FILES:
@@ -8858,32 +8861,155 @@ def workPlacesUpload(request):
           decoded_file = f.read() #.decode("ISO-8859-1")
           sheet = pyexcel.get_sheet(file_type=extension, file_content=decoded_file)
           sheet.name_columns_by_row(0)
+          headers = sheet.colnames
           upload_status = ["Status"]
           total_rows = 0
           new_schools = 0
+          old_schools = 0
           work_place_types = dict(reversed(t) for t in models.WORKPLACE_CHOICES)
           for row in sheet:
             total_rows += 1
-            name = row[0]
-            work_place_type = row[1]
-            district_number = row[2]
-            street_address_1 = row[3]
-            street_address_2 = row[4]
-            city = row[5]
-            county = row[6]
-            state = row[7]
-            zip_code = row[8]
-            if name and work_place_type: # and street_address_1 and city and state and zip_code:
-              if models.WorkPlace.objects.all().filter(name=name, work_place_type=work_place_types[work_place_type]).count() > 0:
-                upload_status.append("Workplace already exists")
+            workplace_id = row[0]
+            name = row[1]
+            work_place_type = row[2]
+            district_number = row[3]
+            rcdts_code = row[4]
+            grades = row[5]
+            school_category = row[6]
+            street_address_1 = row[7]
+            street_address_2 = row[8]
+            city = row[9]
+            county = row[10]
+            state = row[11]
+            zip_code = row[12]
+            #low income data starts on column 14 (O)
+            #create a dictionary of low income data for this workplace
+            low_income = {}
+            header_index = 14
+            for header in headers[14:]:
+              match = re.match(r'^(\d{4})-\d{4}$', str(header))
+              if match:
+                value = row[header_index]
+
+                if value is not None and value != '':
+                  year = int(match.group(1))
+                  low_income[year] = value
+
+              header_index += 1
+
+            if workplace_id:
+              try:
+                #update existing workplace
+                #only non-empty values will be updated
+                work_place = models.WorkPlace.objects.get(id=workplace_id)
+                if name:
+                  if models.WorkPlace.objects.all().filter(name=name).exclude(id=workplace_id).count() > 0:
+                    raise CustomException('Workplace name already used')
+                  work_place.name = name
+                if work_place_type and work_place_types[work_place_type]:
+                  work_place.work_place_type = work_place_types[work_place_type]
+                if district_number:
+                  work_place.district_number = district_number
+                if rcdts_code:
+                  work_place.rcdts_code = rcdts_code
+                if grades:
+                  grades_key = WORKPLACE_GRADE_LOOKUP.get(grades)
+                  if grades_key:
+                    work_place.grades = [grades_key]
+                if school_category:
+                  school_category_key = SCHOOL_CATEGORY_LOOKUP.get(school_category)
+                  if school_category_key:
+                    work_place.school_categories.set([school_category_key])
+                if street_address_1:
+                  work_place.street_address_1 = street_address_1
+                if street_address_2:
+                  work_place.street_address_2= street_address_2
+                if city:
+                  work_place.city = city
+                if county:
+                  county_key = COUNTY_LOOKUP.get(county) or 'O'
+                  work_place.county = county_key
+                if zip_code:
+                  work_place.zip_code = zip_code
+
+                with transaction.atomic():
+                  work_place.save()
+
+                  if low_income:
+                    percentage_objects = []
+                    for year, percentage in low_income.items():
+                      percentage_objects.append(
+                        models.WorkplaceLowIncomeStudentPercentage(
+                          workplace_id=workplace_id,
+                          start_year=int(year),
+                          percentage=percentage,
+                          modified_date=datetime.datetime.now()
+                        )
+                      )
+
+                    models.WorkplaceLowIncomeStudentPercentage.objects.bulk_create(
+                      percentage_objects,
+                      update_conflicts=True,
+                      update_fields=['percentage', 'modified_date'],
+                      unique_fields=['workplace', 'start_year'],
+                      batch_size=1000
+                    )
+
+                  old_schools += 1
+                  upload_status.append("Workplace updated.")
+
+              except models.WorkPlace.DoesNotExist as e:
+                upload_status.append("Workplace not updated. Workplace id does not exist")
+              except CustomException as ce:
+                upload_status.append("Workplace not updated. Workplace name already used")
+
+            elif name: # and street_address_1 and city and state and zip_code:
+              if models.WorkPlace.objects.all().filter(name=name).count() > 0:
+                upload_status.append("Workplace not created.  Workplace with this name already exists")
               else:
-                county_key = COUNTY_LOOKUP.get(county) or 'O'
-                work_place = models.WorkPlace(name=name, work_place_type=work_place_types[work_place_type], district_number=district_number, street_address_1=street_address_1, street_address_2=street_address_2, city=city, county=county_key, state=state, zip_code=zip_code, status='A')
+                work_place = models.WorkPlace(name=name, work_place_type=work_place_types[work_place_type], district_number=district_number, street_address_1=street_address_1, street_address_2=street_address_2, city=city, state=state, zip_code=zip_code, status='A')
                 work_place.save()
+
+                if rcdts_code:
+                  work_place.rcdts_code = rcdts_code
+                if grades:
+                  grades_key = WORKPLACE_GRADE_LOOKUP.get(grades)
+                  if grades_key:
+                    work_place.grades = [grades_key]
+                if school_category:
+                  school_category_key = SCHOOL_CATEGORY_LOOKUP.get(school_category)
+                  if school_category_key:
+                    work_place.school_categories.set([school_category_key])
+                if county:
+                  county_key = COUNTY_LOOKUP.get(county) or 'O'
+                  work_place.county = county_key
+
+                work_place.save()
+
+                if low_income:
+                  percentage_objects = []
+                  for year, percentage in low_income.items():
+                    percentage_objects.append(
+                      models.WorkplaceLowIncomeStudentPercentage(
+                        workplace_id=work_place.id,
+                        start_year=int(year),
+                        percentage=percentage,
+                        modified_date=datetime.datetime.now()
+                      )
+                    )
+
+                  models.WorkplaceLowIncomeStudentPercentage.objects.bulk_create(
+                    percentage_objects,
+                    update_conflicts=True,
+                    update_fields=['percentage', 'modified_date'],
+                    unique_fields=['workplace', 'start_year'],
+                    batch_size=1000
+                  )
+
                 new_schools += 1
                 upload_status.append("Workplace created")
             else:
-              upload_status.append("One of the mandatory fields is missing")
+              upload_status.append("Workplace not created. One of the mandatory fields is missing")
 
           sheet = pyexcel.get_sheet(file_type=extension, file_content=decoded_file)
           sheet.column += upload_status
@@ -8899,9 +9025,9 @@ def workPlacesUpload(request):
             logging.error(e)
 
           response_data['success'] = True
-          response_data['message'] = "%s out of %s workplaces were successfully uploaded. \
+          response_data['message'] = "Out of %s total rows, %s new workplaces were added and %s existing workplaces where updated. \
           You may review you uploaded file <u><strong><a href='%s' download>here</a></strong></u>. \
-          This link will not be available after you close this dialog." % (new_schools, total_rows, file_url)
+          This link will not be available after you close this dialog." % (total_rows, new_schools, old_schools, file_url)
         else:
           response_data['success'] = False
       else:
