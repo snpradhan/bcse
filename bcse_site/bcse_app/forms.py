@@ -536,7 +536,7 @@ class ActivityForm(ModelForm):
     self.fields['materials_equipment'].label = 'Materials/Equipment'
     self.fields['manuals_resources'].label = 'Instruction Manuals/Resources'
     self.fields['notes'].label = 'Notes'
-    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['K', 'B'])
+    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['K'])
     self.fields['color'].label = 'Inventory Status'
 
     for field_name, field in list(self.fields.items()):
@@ -611,7 +611,7 @@ class ActivityUpdateForm(ModelForm):
     super(ActivityUpdateForm, self).__init__(*args, **kwargs)
     self.fields['notes'].label = 'Notes'
     self.fields['description'].label = 'Description'
-    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['K', 'B'])
+    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['K'])
     self.fields['color'].label = 'Inventory Status'
 
 
@@ -635,7 +635,7 @@ class ConsumableForm(ModelForm):
   def __init__(self, *args, **kwargs):
     super(ConsumableForm, self).__init__(*args, **kwargs)
     self.fields['notes'].label = 'Notes'
-    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['K', 'B'])
+    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['K'])
     self.fields['color'].label = 'Inventory Status'
 
     for field_name, field in list(self.fields.items()):
@@ -686,7 +686,7 @@ class ConsumableUpdateForm(ModelForm):
   def __init__(self, *args, **kwargs):
     super(ConsumableUpdateForm, self).__init__(*args, **kwargs)
     self.fields['notes'].label = 'Notes'
-    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['K', 'B'])
+    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['K'])
     self.fields['color'].label = 'Inventory Status'
 
 
@@ -910,7 +910,7 @@ class ReservationForm(ModelForm):
             field.widget.attrs['class'] = 'form-control datepicker reservation_return_date reservation_date'
             field.widget.attrs['title'] = 'Click here to open a calender popup to select return date'
           field.widget.attrs['readonly'] = True
-        elif field_name in ['activity', 'equipment']:
+        elif field_name in ['activity', 'equipment', 'sub_status']:
           field.widget.attrs['class'] = 'form-control select2'
         else:
           field.widget.attrs['class'] = 'form-control'
@@ -972,21 +972,21 @@ class ReservationForm(ModelForm):
     Please manually resolve any overbooking that may occur from this modification. \
     Any overbooking from this reservation will be identified on the Reservation Confirmation page as well as the User Reservations page.'
     self.fields['status'].label = 'Reservation Status'
-    self.fields['color'].label = 'Box Sub-Status'
+    self.fields['sub_status'].label = 'Box Sub-Status'
 
     if user.user_role not in ['A', 'S']:
       self.fields.pop('assignee')
       self.fields.pop('pickup_assignee')
       self.fields.pop('more_num_of_classes')
       self.fields.pop('admin_notes')
-      self.fields.pop('color')
+      self.fields.pop('sub_status')
       self.fields.pop('consumables')
       self.fields.pop('equipment')
     else:
       self.fields['assignee'].queryset = models.UserProfile.objects.all().filter(user_role__in=['A', 'S'], user__is_active=True).order_by('user__last_name', 'user__first_name')
       self.fields['pickup_assignee'].queryset = models.UserProfile.objects.all().filter(user_role__in=['A', 'S'], user__is_active=True).order_by('user__last_name', 'user__first_name')
       self.fields['activity'].queryset = models.Activity.objects.all()
-      self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['R', 'B'])
+      self.fields['sub_status'].queryset = models.ReservationColor.objects.all().filter(target__in=['R'])
       self.fields['consumables'].queryset = models.Consumable.objects.all().filter(status='A')
       if self.instance.id:
         self.fields.pop('equipment_types')
@@ -1061,7 +1061,7 @@ class ReservationUpdateForm(ModelForm):
 
   class Meta:
     model = models.Reservation
-    fields = ['color', 'status', 'admin_notes', 'assignee', 'pickup_assignee']
+    fields = ['sub_status', 'status', 'admin_notes', 'assignee', 'pickup_assignee']
     widgets = {
       'admin_notes': forms.Textarea(attrs={'rows':3}),
     }
@@ -1069,8 +1069,8 @@ class ReservationUpdateForm(ModelForm):
   def __init__(self, *args, **kwargs):
     super(ReservationUpdateForm, self).__init__(*args, **kwargs)
 
-    self.fields['color'].queryset = models.ReservationColor.objects.all().filter(target__in=['R', 'B'])
-    self.fields['color'].label = 'Box Sub-Status'
+    self.fields['sub_status'].queryset = models.ReservationColor.objects.all().filter(target__in=['R'])
+    self.fields['sub_status'].label = 'Box Sub-Status'
     self.fields['status'].label = 'Reservation Status'
     self.fields['assignee'].label = 'Delivery Assigned To'
     self.fields['pickup_assignee'].label = 'Pickup Assigned To'
@@ -1078,7 +1078,10 @@ class ReservationUpdateForm(ModelForm):
     self.fields['pickup_assignee'].queryset = models.UserProfile.objects.all().filter(user_role__in=['A', 'S', 'D'], user__is_active=True).order_by('user__last_name', 'user__first_name')
 
     for field_name, field in list(self.fields.items()):
-      field.widget.attrs['class'] = 'form-control'
+      if field_name == 'sub_status':
+        field.widget.attrs['class'] = 'form-control select2'
+      else:
+        field.widget.attrs['class'] = 'form-control'
       field.widget.attrs['placeholder'] = field.help_text
 
 ####################################
@@ -1171,7 +1174,7 @@ class BaxterBoxMessageForm(ModelForm):
 class ReservationColorForm(ModelForm):
   class Meta:
     model = models.ReservationColor
-    fields = ['name', 'color', 'description', 'low_stock', 'low_stock_message', 'rank', 'target', 'order']
+    fields = ['name', 'color', 'description', 'low_stock', 'low_stock_message', 'rank', 'target', 'exclude_from_usage_report', 'order']
     widgets = {
         'color': TextInput(attrs={'type': 'color'}),
         'low_stock_message': forms.Textarea(attrs={'rows':2}),
@@ -1183,7 +1186,7 @@ class ReservationColorForm(ModelForm):
 
     self.fields['target'].label = 'Applicable Entity'
     for field_name, field in list(self.fields.items()):
-      if field_name in ['low_stock']:
+      if field_name in ['low_stock', 'exclude_from_usage_report']:
         field.widget.attrs['class'] = 'form-check-input'
       else:
         field.widget.attrs['class'] = 'form-control'
@@ -2385,7 +2388,7 @@ class ReservationsSearchForm(forms.Form):
                                                        ('status', 'Reservation Status')))
   columns = forms.MultipleChoiceField(required=False, choices=models.RESERVATION_TABLE_COLUMN_CHOICES, initial=['CR', 'UR', 'KT', 'NC', 'NS', 'CO', 'EQ', 'CC', 'DA', 'DD', 'RD', 'AN', 'HP', 'ST', 'GG', 'GO', 'GL'],  widget=forms.SelectMultiple(attrs={'size':6}), label=u'Display Columns')
   rows_per_page = forms.ChoiceField(required=True, choices=models.TABLE_ROWS_PER_PAGE_CHOICES, initial=25)
-  color = forms.ModelMultipleChoiceField(required=False, label=u'Box Sub-Status', queryset=models.ReservationColor.objects.all().filter(target__in=['R', 'B']))
+  sub_status = forms.ModelMultipleChoiceField(required=False, label=u'Box Sub-Status', queryset=models.ReservationColor.objects.all().filter(target__in=['R']))
 
 
   def __init__(self, *args, **kwargs):
@@ -2398,7 +2401,7 @@ class ReservationsSearchForm(forms.Form):
       self.fields.pop('work_place')
       self.fields.pop('assignee')
       self.fields.pop('pickup_assignee')
-      self.fields.pop('color')
+      self.fields.pop('sub_status')
       self.fields.pop('feedback_status')
       self.fields.pop('consumable')
     else:
@@ -2416,7 +2419,7 @@ class ReservationsSearchForm(forms.Form):
       if field.help_text:
         field.widget.attrs['placeholder'] = field.help_text
 
-      if field_name in ['equipment', 'status', 'columns', 'color']:
+      if field_name in ['equipment', 'status', 'columns', 'sub_status']:
         field.help_text = 'On Windows use Ctrl+Click to make multiple selection. On a Mac use Cmd+Click to make multiple selection'
       if field_name == 'sort_by':
         field.help_text = 'The default sort is (Delivery Date followed by Return date) in descending order for Unconfirmed/Confirmed/Completed/Cancelled reservations and (Return Date) in descending order for Checked Out reservations.'

@@ -112,14 +112,14 @@
             </div>
           {% endif %}
         {% endif %}
-        {% if searchForm.color %}
+        {% if searchForm.sub_status %}
           <div class="form-group">
-            <label for="id_{{searchForm.color.name}}" class="form-label">
-              {{searchForm.color.label|title}}
-              <i class="fas fa-info-circle" data-bs-toggle="tooltip" data-bs-placement="right" title="{{searchForm.status.help_text}}"></i>
+            <label for="id_{{searchForm.sub_status.name}}" class="form-label">
+              {{searchForm.sub_status.label|title}}
+              <i class="fas fa-info-circle" data-bs-toggle="tooltip" data-bs-placement="right" title="{{searchForm.sub_status.help_text}}"></i>
             </label>
-            <div>{{searchForm.color}}</div>
-            <div class="error">{{ searchForm.color.errors }}</div>
+            <div>{{searchForm.sub_status}}</div>
+            <div class="error">{{ searchForm.sub_status.errors }}</div>
           </div>
         {% endif %}
       </div>

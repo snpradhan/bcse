@@ -21,6 +21,7 @@
           <th> Low Stock Message</th>
           <th> Rank </th>
           <th> Applicable Entity </th>
+          <th> Excluded From Usage Report? </th>
           <th> Created Date</th>
           <th> Modified Date </th>
           <th> Action </th>
@@ -39,6 +40,13 @@
             <td> {{color.low_stock_message|default_if_none:""}}</td>
             <td> {{color.rank|default_if_none:""}}</td>
             <td> {{color.get_target_display}} </td>
+            <td>
+              {% if color.target == 'R' %}
+                {{color.exclude_from_usage_report|yesno:"Yes, No"}}
+              {% else %}
+                N/A
+              {% endif %}
+            </td>
             <td> {{color.created_date|date:"F j, Y g:i A"}}</td>
             <td> {{color.modified_date|date:"F j, Y g:i A"}} </td>
             <td>

@@ -376,13 +376,13 @@
                     <div class="error">{{ form.status.errors }}</div>
                   </div>
                   <div class="col">
-                    <label for="id_{{form.color.name}}" class="form-label"> {{form.color.label}}
-                      {% if form.color.field.required %}
+                    <label for="id_{{form.sub_status.name}}" class="form-label"> {{form.sub_status.label}}
+                      {% if form.sub_status.field.required %}
                         (<span class="required">*</span>)
                       {% endif %}
                     </label>
-                    <div>{{form.color}}</div>
-                    <div class="error">{{ form.color.errors }}</div>
+                    <div>{{form.sub_status}}</div>
+                    <div class="error">{{ form.sub_status.errors }}</div>
                   </div>
                 </div>
               {% else %}

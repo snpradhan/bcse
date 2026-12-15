@@ -1589,6 +1589,8 @@ def reservationEdit(request, id=''):
           savedReservation.consumables.add(*savedReservation.activity.consumables.all())
           savedReservation.save()
 
+        savedReservation.set_default_sub_status()
+
         if '' != id:
           messages.success(request, "Reservation saved")
           if current_date <= savedReservation.delivery_date:
@@ -1975,7 +1977,7 @@ def reservationsSearch(request, display='table'):
       return_before_filter = None
       status_filter = None
       assignee_filter = None
-      color_filter = None
+      sub_status_filter = None
       feedback_status_filter = None
 
       keywords = request.GET.get('reservation_search-keywords', '')
@@ -1989,7 +1991,7 @@ def reservationsSearch(request, display='table'):
       delivery_after = request.GET.get('reservation_search-delivery_after', '')
       return_before = request.GET.get('reservation_search-return_before', '')
       status = request.GET.getlist('reservation_search-status', '')
-      color = request.GET.getlist('reservation_search-color', '')
+      sub_status = request.GET.getlist('reservation_search-sub_status', '')
 
       sort_by = request.GET.get('reservation_search-sort_by', '')
       columns = request.GET.getlist('reservation_search-columns', '')
@@ -2011,7 +2013,7 @@ def reservationsSearch(request, display='table'):
           'delivery_after': delivery_after,
           'return_before': return_before,
           'status': status,
-          'color': color,
+          'sub_status': sub_status,
           'sort_by': sort_by,
           'columns': columns,
           'rows_per_page': rows_per_page,
@@ -2040,7 +2042,7 @@ def reservationsSearch(request, display='table'):
           'delivery_after': delivery_after,
           'return_before': return_before,
           'status': status,
-          'color': color,
+          'sub_status': sub_status,
           'current_view': current_view,
           'start_date': start_date
         }
@@ -2093,8 +2095,8 @@ def reservationsSearch(request, display='table'):
         return_before_filter = Q(delivery_date__lte=return_before)
         return_before_filter = return_before_filter & Q(Q(return_date__lte=return_before) | Q(return_date__isnull=True))
 
-      if color:
-        color_filter = Q(color__id__in=color)
+      if sub_status:
+        sub_status_filter = Q(sub_status__id__in=sub_status)
 
       if feedback_status:
         feedback_status_filter = Q(feedback_status=feedback_status)
@@ -2128,8 +2130,8 @@ def reservationsSearch(request, display='table'):
       if return_before_filter:
         query_filter = query_filter & return_before_filter
 
-      if color_filter:
-        query_filter = query_filter & color_filter
+      if sub_status_filter:
+        query_filter = query_filter & sub_status_filter
 
       if feedback_status_filter:
         query_filter = query_filter & feedback_status_filter
@@ -2146,6 +2148,22 @@ def reservationsSearch(request, display='table'):
         reservations = reservations.annotate(new_messages=Count('reservation_messages', filter=Q(~Q(reservation_messages__created_by=request.user.userProfile) & ~Q(reservation_messages__viewed_by=request.user.userProfile))))
         reservations = reservations.annotate(primary_date=Case(When(status='O', then=('return_date')), When(status__in=['N', 'I', 'R', 'U'], then=('delivery_date'))))
         reservations = reservations.annotate(secondary_date=Case(When(status='O', then=('delivery_date')), When(status__in=['N', 'I', 'R', 'U'], then=('return_date'))))
+
+        first_sub_status = models.ReservationColor.objects.filter(
+            reservations=OuterRef('pk'),
+            exclude_from_usage_report=False
+        ).order_by('-order')
+
+        reservations = reservations.annotate(
+            row_color=Subquery(
+                first_sub_status.values('color')[:1]
+            ),
+            color_description = Subquery(
+                first_sub_status.values('description')[:1]
+            ),
+        )
+
+        reservations = reservations.distinct()
 
         direction = request.GET.get('direction') or 'asc'
         ignorecase = request.GET.get('ignorecase') or 'false'
@@ -2216,8 +2234,10 @@ def reservationsSearch(request, display='table'):
           schedule['textColor'] = 'black'
           schedule['delivery_assignee'] = reservation.assignee.initials if reservation.assignee else ''
           schedule['pickup_assignee'] = reservation.pickup_assignee.initials if reservation.pickup_assignee else ''
-          if reservation.color:
-            schedule['color'] = reservation.color.color
+
+          first_sub_status = reservation.sub_status.filter(exclude_from_usage_report=False).order_by('-order').first()
+          if first_sub_status:
+            schedule['color'] = first_sub_status.color
           else:
             schedule['color'] = '#cccccc' #default mid gray
 
@@ -2554,6 +2574,7 @@ def reservationUpdate(request, reservation_id):
       response_data = {}
       if form.is_valid():
         savedReservation = form.save()
+        savedReservation.set_default_sub_status()
         response_data['success'] = True
         messages.success(request, 'Reservation %s updated' % reservation_id)
         if current_date <= savedReservation.delivery_date:
@@ -2696,7 +2717,9 @@ def baxterBoxUsageReportSearch(request):
       today = datetime.date.today()
       current_school_year = utils.get_school_year(today)
 
-      reservations = models.Reservation.objects.all().exclude(status='N')
+      reservations = models.Reservation.objects.all().exclude(Q(status='N') |
+                                                              Q(sub_status__exclude_from_usage_report=True)
+                                                          ).distinct()
       equipment_types = models.EquipmentType.objects.all().order_by('order')
       activities = models.Activity.objects.all().order_by('name')
       consumables = models.Consumable.objects.all().order_by('name')

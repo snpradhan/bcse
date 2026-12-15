@@ -287,7 +287,6 @@ SURVEY_SUBMISSION_TABLE_COLUMN_CHOICES = (
 COLOR_TARGET_CHOICES = (
   ('R', 'Reservation'),
   ('K', 'Activity and Consumable'),
-  ('B', 'Reservation, Activity and Consumable'),
 )
 
 BAXTER_BOX_MESSAGE_TYPE_CHOICES = (
@@ -1039,7 +1038,7 @@ class Reservation(models.Model):
   notes = models.CharField(null=True, blank=True, max_length=2048, help_text='Any additional information')
   additional_help_needed = models.BooleanField(default=False)
   admin_notes = models.CharField(null=True, blank=True, max_length=2048, help_text='Notes only admins can add/view')
-  color = models.ForeignKey('ReservationColor', null=True, blank=True, default=get_default_reservation_sub_status, on_delete=models.SET_NULL)
+  sub_status = models.ManyToManyField('ReservationColor', blank=True, related_name='reservations')
   status = models.CharField(default='U', max_length=1, choices=RESERVATION_STATUS_CHOICES)
   email_sent = models.BooleanField(default=False)
   confirmation_email_dates = models.TextField(null=True, blank=True)
@@ -1065,6 +1064,15 @@ class Reservation(models.Model):
       return self.activity.name
     else:
       return self.other_activity_name
+
+  def set_default_sub_status(self):
+    if not self.sub_status.exists():
+        default_status = ReservationColor.objects.filter(
+            target='R'
+        ).order_by('order').first()
+
+        if default_status:
+            self.sub_status.add(default_status)
 
 ################################################################################
 # LINK BETWEEN RESERVATION AND WORKPLACE WHEN THE RESERVATION IS MADE
@@ -1140,6 +1148,7 @@ class ReservationColor(models.Model):
   rank = models.IntegerField(null=True, blank=True, validators=[MinValueValidator(1)], help_text='Rank to determine the low stock message to display')
   order = models.IntegerField(null=True, blank=True, validators=[MinValueValidator(1)], help_text='Display order')
   target = models.CharField(default='R', max_length=1, choices=COLOR_TARGET_CHOICES, help_text='The entities this color is applicable to')
+  exclude_from_usage_report = models.BooleanField(default=False)
   created_date = models.DateTimeField(auto_now_add=True)
   modified_date = models.DateTimeField(auto_now=True)
 
