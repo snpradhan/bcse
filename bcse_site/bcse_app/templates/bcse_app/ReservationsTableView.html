@@ -101,7 +101,12 @@
           {% endif %}
         {% endif %}
         {% if 'ST' in columns or tag == 'profile' %}
-          <th> Reservation Status </th>
+          <th>
+            Reservation Status
+            {% if user.is_authenticated and user.userProfile.user_role in 'ASD' %}
+            /Sub-Status
+            {% endif %}
+          </th>
         {% endif %}
         {% if user.is_authenticated and user.userProfile.user_role in 'AS' and tag == 'profile' %}
           <th> Workplace </th>
@@ -351,7 +356,17 @@
             {% endif %}
           {% endif %}
           {% if 'ST' in columns or tag == 'profile' %}
-            <td> {{reservation.get_status_display}} </td>
+            <td>
+              {{reservation.get_status_display}}
+              {% if user.is_authenticated and user.userProfile.user_role in 'ASD' %}
+                <ul>
+                  {% for sub_status in reservation.sub_status.all %}
+                    <li>{{sub_status.name}}</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+
+            </td>
           {% endif %}
           {% if user.is_authenticated and user.userProfile.user_role in 'AS' and tag == 'profile' %}
             <td>
